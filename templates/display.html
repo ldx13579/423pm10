@@ -29,6 +29,11 @@
             border-radius: 20px;
             padding: 2rem;
             margin-bottom: 2rem;
+            transition: all 0.3s ease;
+        }
+        .station-card.updated {
+            border-color: #00ff88;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
         }
         .station-title {
             font-size: 2rem;
@@ -42,6 +47,14 @@
             text-shadow: 0 0 40px rgba(255, 215, 0, 0.6);
             animation: pulse 2s infinite;
         }
+        .current-number.new-call {
+            animation: newCallAnimation 1s ease-out;
+        }
+        @keyframes newCallAnimation {
+            0% { transform: scale(1.3); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
         .waiting-numbers {
             font-size: 3rem;
             color: #00ff88;
@@ -53,6 +66,7 @@
             background: rgba(0, 255, 136, 0.2);
             border-radius: 10px;
             border: 1px solid rgba(0, 255, 136, 0.3);
+            transition: all 0.3s ease;
         }
         .no-number {
             font-size: 2rem;
@@ -78,9 +92,50 @@
             display: inline-block;
             margin-right: 10px;
         }
+        .status-dot.disconnected {
+            background: #ff6b6b;
+            animation: none;
+        }
         .time-display {
             font-size: 2rem;
             color: rgba(255, 255, 255, 0.8);
+        }
+        .refresh-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 30px;
+            color: #48dbfb;
+            font-size: 0.9rem;
+            z-index: 1000;
+        }
+        .refresh-indicator .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid transparent;
+            border-top-color: #48dbfb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .station-container {
+            transition: opacity 0.3s ease;
+        }
+        .audio-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #ff6b6b;
+            border-radius: 50%;
+            margin-left: 10px;
+            animation: blink 0.5s infinite;
         }
     </style>
 </head>
@@ -89,74 +144,45 @@
         <div class="row mb-5">
             <div class="col text-center">
                 <div class="d-flex justify-content-center align-items-center mb-3">
-                    <span class="status-dot"></span>
+                    <span class="status-dot" id="connection-status"></span>
                     <h1 class="header-title mb-0">智慧食堂叫号大屏</h1>
-                    <span class="status-dot"></span>
+                    <span class="status-dot" id="connection-status-2"></span>
                 </div>
                 <div class="time-display" id="current-time"></div>
             </div>
         </div>
 
-        <div class="row">
-            {% if display_data %}
-                {% for key, data in display_data.items() %}
-                    <div class="col-md-6 col-lg-4">
-                        <div class="station-card">
-                            <h3 class="station-title text-center">
-                                <i class="bi bi-geo-alt"></i> 
-                                {{ data.station.name if data.station.name else (data.station.floor|string + '楼-' + data.station.window|string + '号窗口') }}
-                            </h3>
-                            
-                            <div class="text-center mb-4">
-                                <div class="text-muted mb-2"><i class="bi bi-megaphone"></i> 当前叫号</div>
-                                {% if data.ready_numbers and data.ready_numbers|length > 0 %}
-                                    <div class="current-number blink">
-                                        {{ data.ready_numbers[0].display_number }}
-                                    </div>
-                                {% else %}
-                                    <div class="no-number">
-                                        <i class="bi bi-inbox"></i> 暂无叫号
-                                    </div>
-                                {% endif %}
-                            </div>
-                            
-                            {% if data.ready_numbers and data.ready_numbers|length > 1 %}
-                                <div class="text-center">
-                                    <div class="text-muted mb-2"><i class="bi bi-list-ol"></i> 等待取餐</div>
-                                    <div class="waiting-numbers">
-                                        {% for num in data.ready_numbers[1:5] %}
-                                            <span class="waiting-item">{{ num.display_number }}</span>
-                                        {% endfor %}
-                                    </div>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                {% endfor %}
-            {% else %}
-                <div class="col text-center py-5">
-                    <i class="bi bi-inbox display-1 text-white-50"></i>
-                    <h2 class="text-white-50 mt-4">暂无取餐叫号</h2>
-                    <p class="text-white-50">请稍后刷新查看</p>
+        <div class="row" id="stations-container">
+            <div class="col text-center py-5">
+                <div class="spinner-border text-light" style="width: 3rem; height: 3rem;" role="status">
+                    <span class="visually-hidden">加载中...</span>
                 </div>
-            {% endif %}
+                <h2 class="text-white-50 mt-4">正在加载叫号数据...</h2>
+            </div>
         </div>
         
         <div class="row mt-5">
             <div class="col text-center text-white-50">
-                <p class="mb-2">
+                <p class="mb-0">
                     <i class="bi bi-info-circle"></i> 
                     请留意大屏叫号信息，凭取餐码到对应窗口取餐
-                </p>
-                <p class="mb-0">
-                    <i class="bi bi-arrow-repeat"></i>
-                    页面每 <span id="refresh-countdown" class="text-warning">30</span> 秒自动刷新
                 </p>
             </div>
         </div>
     </div>
 
+    <div class="refresh-indicator" id="refresh-indicator">
+        <span class="spinner"></span>
+        <span id="refresh-text">自动刷新中...</span>
+    </div>
+
     <script>
+        const REFRESH_INTERVAL = 5000;
+        const API_URL = '/api/display';
+        
+        let previousData = null;
+        let refreshCountdown = REFRESH_INTERVAL / 1000;
+        
         function updateTime() {
             const now = new Date();
             const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
@@ -169,23 +195,174 @@
             document.getElementById('current-time').textContent = dateStr + ' ' + timeStr;
         }
         
-        updateTime();
-        setInterval(updateTime, 1000);
-        
-        let countdown = 30;
-        const countdownEl = document.getElementById('refresh-countdown');
-        
-        function updateCountdown() {
-            countdown--;
-            if (countdownEl) {
-                countdownEl.textContent = countdown;
+        function renderStations(stations) {
+            const container = document.getElementById('stations-container');
+            
+            if (!stations || stations.length === 0) {
+                container.innerHTML = `
+                    <div class="col text-center py-5">
+                        <i class="bi bi-inbox display-1 text-white-50"></i>
+                        <h2 class="text-white-50 mt-4">暂无取餐叫号</h2>
+                        <p class="text-white-50">数据将自动刷新</p>
+                    </div>
+                `;
+                return;
             }
-            if (countdown <= 0) {
-                location.reload();
+            
+            let html = '';
+            stations.forEach(station => {
+                const key = `${station.floor}-${station.window}`;
+                const readyNumbers = station.ready_numbers || [];
+                
+                html += `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="station-card" data-station="${key}">
+                            <h3 class="station-title text-center">
+                                <i class="bi bi-geo-alt"></i> 
+                                ${station.name}
+                            </h3>
+                            
+                            <div class="text-center mb-4">
+                                <div class="text-muted mb-2"><i class="bi bi-megaphone"></i> 当前叫号</div>
+                                ${readyNumbers.length > 0 ? 
+                                    `<div class="current-number" data-current="${readyNumbers[0].display_number}">
+                                        ${readyNumbers[0].display_number}
+                                    </div>` : 
+                                    `<div class="no-number">
+                                        <i class="bi bi-inbox"></i> 暂无叫号
+                                    </div>`
+                                }
+                            </div>
+                            ${readyNumbers.length > 1 ? `
+                                <div class="text-center">
+                                    <div class="text-muted mb-2"><i class="bi bi-list-ol"></i> 等待取餐</div>
+                                    <div class="waiting-numbers">
+                                        ${readyNumbers.slice(1, 5).map(num => 
+                                            `<span class="waiting-item">${num.display_number}</span>`
+                                        ).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        function checkForUpdates(newData) {
+            if (!previousData || !newData) return;
+            
+            const prevStations = previousData.stations || [];
+            const newStations = newData.stations || [];
+            
+            prevStations.forEach(prevStation => {
+                const key = `${prevStation.floor}-${prevStation.window}`;
+                const newStation = newStations.find(s => `${s.floor}-${s.window}` === key);
+                
+                if (newStation) {
+                    const prevNumbers = prevStation.ready_numbers || [];
+                    const newNumbers = newStation.ready_numbers || [];
+                    
+                    if (prevNumbers.length > 0 && newNumbers.length > 0) {
+                        if (prevNumbers[0].display_number !== newNumbers[0].display_number) {
+                            const card = document.querySelector(`[data-station="${key}"]`);
+                            if (card) {
+                                card.classList.add('updated');
+                                setTimeout(() => card.classList.remove('updated'), 2000);
+                                
+                                const currentEl = card.querySelector('.current-number');
+                                if (currentEl) {
+                                    currentEl.classList.add('new-call');
+                                    setTimeout(() => currentEl.classList.remove('new-call'), 1000);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function fetchDisplayData() {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'GET',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    updateConnectionStatus(true);
+                    
+                    if (JSON.stringify(data) !== JSON.stringify(previousData)) {
+                        checkForUpdates(data);
+                        renderStations(data.stations);
+                        previousData = data;
+                    }
+                    
+                    updateRefreshIndicator('已连接，自动刷新中...');
+                } else {
+                    throw new Error('Server response not OK');
+                }
+            } catch (error) {
+                console.error('Failed to fetch display data:', error);
+                updateConnectionStatus(false);
+                updateRefreshIndicator('连接失败，重试中...');
             }
         }
         
-        setInterval(updateCountdown, 1000);
+        function updateConnectionStatus(connected) {
+            const dots = document.querySelectorAll('.status-dot');
+            dots.forEach(dot => {
+                if (connected) {
+                    dot.classList.remove('disconnected');
+                } else {
+                    dot.classList.add('disconnected');
+                }
+            });
+        }
+        
+        function updateRefreshIndicator(text) {
+            const indicator = document.getElementById('refresh-indicator');
+            const textEl = document.getElementById('refresh-text');
+            if (textEl) {
+                textEl.textContent = text;
+            }
+        }
+        
+        async function refreshLoop() {
+            while (true) {
+                refreshCountdown = REFRESH_INTERVAL / 1000;
+                
+                const countdownInterval = setInterval(() => {
+                    refreshCountdown--;
+                    if (refreshCountdown > 0) {
+                        updateRefreshIndicator(`${refreshCountdown}秒后刷新...`);
+                    }
+                }, 1000);
+                
+                await fetchDisplayData();
+                
+                clearInterval(countdownInterval);
+                
+                await new Promise(resolve => setTimeout(resolve, REFRESH_INTERVAL));
+            }
+        }
+        
+        function init() {
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            fetchDisplayData().then(() => {
+                refreshLoop();
+            });
+        }
+        
+        document.addEventListener('DOMContentLoaded', init);
     </script>
 </body>
 </html>

@@ -77,11 +77,27 @@ def register():
         return redirect(url_for('index'))
     form = RegistrationForm()
     if form.validate_on_submit():
+        phone = form.phone.data
+        if phone:
+            phone = phone.strip()
+            import re
+            if not re.match(r'^1[3-9]\d{9}$', phone):
+                flash('请输入有效的11位手机号')
+                return render_template('register.html', form=form)
+        
+        if User.query.filter_by(username=form.username.data).first():
+            flash('用户名已存在')
+            return render_template('register.html', form=form)
+        
+        if User.query.filter_by(email=form.email.data).first():
+            flash('邮箱已被注册')
+            return render_template('register.html', form=form)
+        
         user = User(
             username=form.username.data,
             email=form.email.data,
             role=form.role.data,
-            phone=form.phone.data
+            phone=phone if phone else None
         )
         user.set_password(form.password.data)
         db.session.add(user)
@@ -645,6 +661,39 @@ def display():
         }
     
     return render_template('display.html', display_data=display_data)
+
+@app.route('/api/display')
+def api_display():
+    kitchen_stations = KitchenStation.query.filter_by(is_active=True).all()
+    
+    stations_data = []
+    for station in kitchen_stations:
+        ready_numbers = CallNumber.query.filter_by(
+            floor=station.floor,
+            window=station.window,
+            is_called=True,
+            is_completed=False
+        ).order_by(CallNumber.called_at).limit(5).all()
+        
+        numbers_list = []
+        for num in ready_numbers:
+            numbers_list.append({
+                'display_number': num.display_number,
+                'called_at': num.called_at.isoformat() if num.called_at else None
+            })
+        
+        stations_data.append({
+            'floor': station.floor,
+            'window': station.window,
+            'name': station.name if station.name else f"{station.floor}楼-{station.window}号窗口",
+            'ready_numbers': numbers_list
+        })
+    
+    return jsonify({
+        'success': True,
+        'timestamp': datetime.now().isoformat(),
+        'stations': stations_data
+    })
 
 @app.route('/verify', methods=['GET', 'POST'])
 @login_required
