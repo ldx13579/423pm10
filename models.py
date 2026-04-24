@@ -14,6 +14,7 @@ class User(UserMixin, db.Model):
     
     orders = db.relationship('Order', backref='user', lazy='dynamic')
     reviews = db.relationship('Review', backref='user', lazy='dynamic')
+    cart_items = db.relationship('Cart', backref='user', lazy='dynamic', cascade='all, delete-orphan')
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -29,6 +30,49 @@ class User(UserMixin, db.Model):
     
     def is_staff(self):
         return self.role == 'staff'
+    
+    def get_cart_items(self):
+        return self.cart_items.all()
+    
+    def get_cart_total(self):
+        total = 0
+        for item in self.cart_items:
+            total += item.dish.price * item.quantity
+        return total
+    
+    def add_to_cart(self, dish_id, quantity=1):
+        existing = self.cart_items.filter_by(dish_id=dish_id).first()
+        if existing:
+            existing.quantity += quantity
+        else:
+            cart_item = Cart(user_id=self.id, dish_id=dish_id, quantity=quantity)
+            db.session.add(cart_item)
+        db.session.commit()
+    
+    def update_cart_item(self, dish_id, quantity):
+        item = self.cart_items.filter_by(dish_id=dish_id).first()
+        if item:
+            if quantity <= 0:
+                db.session.delete(item)
+            else:
+                item.quantity = quantity
+            db.session.commit()
+    
+    def remove_from_cart(self, dish_id):
+        item = self.cart_items.filter_by(dish_id=dish_id).first()
+        if item:
+            db.session.delete(item)
+            db.session.commit()
+    
+    def clear_cart(self):
+        for item in self.cart_items:
+            db.session.delete(item)
+        db.session.commit()
+    
+    def merge_session_cart(self, session_cart):
+        if session_cart:
+            for dish_id, quantity in session_cart.items():
+                self.add_to_cart(int(dish_id), quantity)
 
 class Dish(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -90,6 +134,21 @@ class OrderItem(db.Model):
     quantity = db.Column(db.Integer, default=1)
     price = db.Column(db.Float, nullable=False)
     subtotal = db.Column(db.Float, nullable=False)
+
+class Cart(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    dish_id = db.Column(db.Integer, db.ForeignKey('dish.id'), nullable=False)
+    quantity = db.Column(db.Integer, default=1)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    dish = db.relationship('Dish', backref='cart_items')
+    
+    __table_args__ = (db.UniqueConstraint('user_id', 'dish_id'),)
+    
+    def get_subtotal(self):
+        return self.dish.price * self.quantity
 
 class Review(db.Model):
     id = db.Column(db.Integer, primary_key=True)

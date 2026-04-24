@@ -1,6 +1,13 @@
+import re
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, BooleanField, SubmitField, IntegerField, FloatField, TextAreaField, SelectField
-from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange
+from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional, Regexp, ValidationError
+
+def validate_phone(form, field):
+    if field.data:
+        phone = field.data.strip()
+        if not re.match(r'^1[3-9]\d{9}$', phone):
+            raise ValidationError('请输入有效的11位手机号')
 
 class LoginForm(FlaskForm):
     username = StringField('用户名', validators=[DataRequired()])
@@ -14,7 +21,7 @@ class RegistrationForm(FlaskForm):
     password = PasswordField('密码', validators=[DataRequired(), Length(min=6)])
     password2 = PasswordField('确认密码', validators=[DataRequired(), EqualTo('password')])
     role = SelectField('身份', choices=[('student', '学生'), ('staff', '职工')], validators=[DataRequired()])
-    phone = StringField('手机号')
+    phone = StringField('手机号', validators=[Optional(), validate_phone])
     submit = SubmitField('注册')
 
 class DishForm(FlaskForm):

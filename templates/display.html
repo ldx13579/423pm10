@@ -144,9 +144,13 @@
         
         <div class="row mt-5">
             <div class="col text-center text-white-50">
-                <p class="mb-0">
+                <p class="mb-2">
                     <i class="bi bi-info-circle"></i> 
                     请留意大屏叫号信息，凭取餐码到对应窗口取餐
+                </p>
+                <p class="mb-0">
+                    <i class="bi bi-arrow-repeat"></i>
+                    页面每 <span id="refresh-countdown" class="text-warning">30</span> 秒自动刷新
                 </p>
             </div>
         </div>
@@ -168,9 +172,20 @@
         updateTime();
         setInterval(updateTime, 1000);
         
-        setTimeout(function() {
-            location.reload();
-        }, 30000);
+        let countdown = 30;
+        const countdownEl = document.getElementById('refresh-countdown');
+        
+        function updateCountdown() {
+            countdown--;
+            if (countdownEl) {
+                countdownEl.textContent = countdown;
+            }
+            if (countdown <= 0) {
+                location.reload();
+            }
+        }
+        
+        setInterval(updateCountdown, 1000);
     </script>
 </body>
 </html>

@@ -141,20 +141,16 @@ def dish_detail(dish_id):
 @app.route('/cart')
 @login_required
 def cart():
-    cart_items = session.get('cart', {})
+    cart_items = current_user.get_cart_items()
     dishes = []
-    total = 0
+    total = current_user.get_cart_total()
     
-    for dish_id, quantity in cart_items.items():
-        dish = Dish.query.get(int(dish_id))
-        if dish:
-            subtotal = dish.price * quantity
-            total += subtotal
-            dishes.append({
-                'dish': dish,
-                'quantity': quantity,
-                'subtotal': subtotal
-            })
+    for item in cart_items:
+        dishes.append({
+            'dish': item.dish,
+            'quantity': item.quantity,
+            'subtotal': item.get_subtotal()
+        })
     
     return render_template('cart.html', dishes=dishes, total=total)
 
@@ -171,10 +167,13 @@ def add_to_cart(dish_id):
         flash('该菜品已售罄')
         return redirect(url_for('menu'))
     
-    cart = session.get('cart', {})
-    cart[str(dish_id)] = cart.get(str(dish_id), 0) + 1
-    session['cart'] = cart
-    session.modified = True
+    existing = current_user.cart_items.filter_by(dish_id=dish_id).first()
+    if existing:
+        if existing.quantity + 1 > dish.stock:
+            flash(f'库存不足，最多只能购买 {dish.stock} 份')
+            return redirect(url_for('menu'))
+    
+    current_user.add_to_cart(dish_id, 1)
     
     flash(f'已添加 {dish.name} 到购物车')
     return redirect(url_for('menu'))
@@ -183,36 +182,28 @@ def add_to_cart(dish_id):
 @login_required
 def update_cart(dish_id):
     quantity = int(request.form.get('quantity', 1))
-    cart = session.get('cart', {})
     
     if quantity <= 0:
-        if str(dish_id) in cart:
-            del cart[str(dish_id)]
+        current_user.update_cart_item(dish_id, 0)
     else:
         dish = Dish.query.get(dish_id)
         if dish and quantity > dish.stock:
             flash(f'库存不足，最多只能购买 {dish.stock} 份')
             return redirect(url_for('cart'))
-        cart[str(dish_id)] = quantity
+        current_user.update_cart_item(dish_id, quantity)
     
-    session['cart'] = cart
-    session.modified = True
     return redirect(url_for('cart'))
 
 @app.route('/cart/remove/<int:dish_id>')
 @login_required
 def remove_from_cart(dish_id):
-    cart = session.get('cart', {})
-    if str(dish_id) in cart:
-        del cart[str(dish_id)]
-        session['cart'] = cart
-        session.modified = True
+    current_user.remove_from_cart(dish_id)
     return redirect(url_for('cart'))
 
 @app.route('/checkout', methods=['POST'])
 @login_required
 def checkout():
-    cart_items = session.get('cart', {})
+    cart_items = current_user.get_cart_items()
     if not cart_items:
         flash('购物车为空')
         return redirect(url_for('menu'))
@@ -221,28 +212,42 @@ def checkout():
     order_items = []
     floor = None
     window = None
+    stock_errors = []
     
-    for dish_id, quantity in cart_items.items():
-        dish = Dish.query.get(int(dish_id))
+    for item in cart_items:
+        dish = Dish.query.get(item.dish_id)
         if not dish:
             continue
         
-        if dish.stock < quantity:
-            flash(f'{dish.name} 库存不足')
-            return redirect(url_for('cart'))
+        if not dish.is_available:
+            stock_errors.append(f'{dish.name} 已下架')
+            continue
         
-        subtotal = dish.price * quantity
+        if dish.stock < item.quantity:
+            stock_errors.append(f'{dish.name} 库存不足（仅剩 {dish.stock} 份）')
+            continue
+        
+        subtotal = dish.price * item.quantity
         total_amount += subtotal
         
         order_items.append({
             'dish': dish,
-            'quantity': quantity,
+            'quantity': item.quantity,
             'subtotal': subtotal
         })
         
         if floor is None:
             floor = dish.floor
             window = dish.window
+    
+    if stock_errors:
+        for error in stock_errors:
+            flash(error)
+        return redirect(url_for('cart'))
+    
+    if not order_items:
+        flash('没有可下单的商品')
+        return redirect(url_for('cart'))
     
     order = Order(
         order_number=generate_order_number(),
@@ -278,13 +283,43 @@ def checkout():
     )
     db.session.add(call_number)
     
-    db.session.commit()
+    current_user.clear_cart()
     
-    session['cart'] = {}
-    session.modified = True
+    db.session.commit()
     
     flash(f'订单提交成功！取餐码：{order.pickup_code}')
     return redirect(url_for('order_detail', order_id=order.id))
+
+@app.route('/order/<int:order_id>/cancel', methods=['POST'])
+@login_required
+def cancel_order(order_id):
+    order = Order.query.get_or_404(order_id)
+    
+    if order.user_id != current_user.id and not current_user.is_admin():
+        flash('您没有权限取消此订单')
+        return redirect(url_for('orders'))
+    
+    if order.status not in [Config.ORDER_STATUS_PENDING, Config.ORDER_STATUS_PREPARING]:
+        flash('只有待备餐或备餐中的订单可以取消')
+        return redirect(url_for('order_detail', order_id=order_id))
+    
+    order_items = OrderItem.query.filter_by(order_id=order_id).all()
+    for item in order_items:
+        dish = Dish.query.get(item.dish_id)
+        if dish:
+            dish.stock += item.quantity
+            if dish.stock > 0 and not dish.is_available:
+                dish.is_available = True
+    
+    order.status = Config.ORDER_STATUS_CANCELLED
+    
+    if order.call_number:
+        order.call_number.is_completed = True
+    
+    db.session.commit()
+    
+    flash(f'订单 {order.order_number} 已取消')
+    return redirect(url_for('orders'))
 
 @app.route('/orders')
 @login_required
@@ -477,6 +512,18 @@ def admin_dish_edit(dish_id):
                 sodium=form.sodium.data
             )
             db.session.add(nutrition)
+        
+        db.session.flush()
+        
+        negative_count = dish.get_negative_review_count()
+        if negative_count < Config.MAX_NEGATIVE_REVIEWS:
+            related_alerts = Alert.query.filter_by(
+                dish_id=dish.id,
+                alert_type='negative_reviews',
+                is_read=False
+            ).all()
+            for alert in related_alerts:
+                alert.is_read = True
         
         db.session.commit()
         flash('菜品更新成功！')

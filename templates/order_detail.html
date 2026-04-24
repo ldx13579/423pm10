@@ -137,6 +137,16 @@
                             </div>
                         </div>
                     </div>
+                    
+                    {% if order.status in ['pending', 'preparing'] %}
+                    <hr>
+                    <form action="{{ url_for('cancel_order', order_id=order.id) }}" method="POST" 
+                          onsubmit="return confirm('确定要取消此订单吗？取消后库存将恢复。')">
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="bi bi-x-circle"></i> 取消订单
+                        </button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
         </div>
