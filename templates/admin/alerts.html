@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}系统提醒 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="bi bi-bell text-primary"></i> 系统提醒
+        </h2>
+    </div>
+
+    {% if alerts %}
+        <div class="row">
+            {% for alert in alerts %}
+                <div class="col-lg-6 mb-3">
+                    <div class="card {% if not alert.is_read %}border-warning{% endif %} shadow-sm">
+                        {% if not alert.is_read %}
+                            <div class="card-header bg-warning text-white py-2">
+                                <span class="badge bg-danger">未读</span>
+                            </div>
+                        {% endif %}
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-exclamation-triangle text-warning"></i>
+                                    {{ alert.dish.name }}
+                                </h5>
+                                <small class="text-muted">{{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </div>
+                            <p class="text-muted mb-3">{{ alert.message }}</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge {% if alert.alert_type == 'negative_reviews' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                        {% if alert.alert_type == 'negative_reviews' %}连续差评{% else %}{{ alert.alert_type }}{% endif %}
+                                    </span>
+                                    <span class="text-muted small ms-2">
+                                        差评数量: {{ alert.dish.get_negative_review_count() }}
+                                    </span>
+                                </div>
+                                <div class="btn-group">
+                                    <a href="{{ url_for('admin_dish_edit', dish_id=alert.dish.id) }}" 
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-pencil"></i> 编辑菜品
+                                    </a>
+                                    {% if not alert.is_read %}
+                                        <form action="{{ url_for('admin_alert_read', alert_id=alert.id) }}" method="POST">
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                                <i class="bi bi-check-circle"></i> 标记已读
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-check-circle display-1 text-success"></i>
+            <h3 class="text-muted mt-3">暂无系统提醒</h3>
+            <p class="text-muted">所有菜品运行正常，没有需要处理的提醒</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
