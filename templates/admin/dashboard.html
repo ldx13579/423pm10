@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}管理后台 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2 class="mb-4">
+        <i class="bi bi-speedometer2 text-primary"></i> 管理后台
+    </h2>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-1">今日订单</h6>
+                            <h3 class="mb-0">{{ today_orders }}</h3>
+                        </div>
+                        <i class="bi bi-receipt display-4 text-white-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-1">今日营收</h6>
+                            <h3 class="mb-0">¥{{ "%.2f"|format(total_revenue) }}</h3>
+                        </div>
+                        <i class="bi bi-cash-stack display-4 text-white-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-white shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-1">待备餐</h6>
+                            <h3 class="mb-0">{{ pending_orders }}</h3>
+                        </div>
+                        <i class="bi bi-clock display-4 text-white-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-info text-white shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-1">备餐中</h6>
+                            <h3 class="mb-0">{{ preparing_orders }}</h3>
+                        </div>
+                        <i class="bi bi-fire display-4 text-white-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-menu-app"></i> 快捷操作</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('admin_dishes') }}" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-egg-fried display-4 text-primary mb-2"></i>
+                                    <h6 class="mb-0">菜品管理</h6>
+                                    <small class="text-muted">上架/下架/编辑</small>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('admin_weekly_menu') }}" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-calendar-week display-4 text-success mb-2"></i>
+                                    <h6 class="mb-0">周菜单配置</h6>
+                                    <small class="text-muted">每周菜谱安排</small>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('admin_orders') }}" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-receipt display-4 text-warning mb-2"></i>
+                                    <h6 class="mb-0">订单管理</h6>
+                                    <small class="text-muted">查看所有订单</small>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('kitchen') }}" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-stove display-4 text-info mb-2"></i>
+                                    <h6 class="mb-0">后厨系统</h6>
+                                    <small class="text-muted">备餐管理</small>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('verify') }}" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-qr-code-scan display-4 text-danger mb-2"></i>
+                                    <h6 class="mb-0">取餐核销</h6>
+                                    <small class="text-muted">扫码/输入取餐码</small>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="{{ url_for('display') }}" target="_blank" class="card text-decoration-none h-100">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-display display-4 text-secondary mb-2"></i>
+                                    <h6 class="mb-0">叫号大屏</h6>
+                                    <small class="text-muted">叫号进度显示</small>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-bell"></i> 系统提醒</h5>
+                    {% if alerts %}
+                        <span class="badge bg-danger">{{ alerts|length }}</span>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if alerts %}
+                        {% for alert in alerts %}
+                            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                                <h6 class="alert-heading">
+                                    <i class="bi bi-exclamation-triangle"></i> 
+                                    {{ alert.dish.name }}
+                                </h6>
+                                <p class="mb-0 small">{{ alert.message }}</p>
+                                <small class="text-muted">{{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                <form action="{{ url_for('admin_alert_read', alert_id=alert.id) }}" method="POST" class="d-inline">
+                                    <button type="submit" class="btn-close" aria-label="Close"></button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                        <a href="{{ url_for('admin_alerts') }}" class="btn btn-outline-primary btn-sm w-100">
+                            查看所有提醒
+                        </a>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-check-circle display-4 text-success"></i>
+                            <p class="text-muted mt-2 mb-0">暂无提醒</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

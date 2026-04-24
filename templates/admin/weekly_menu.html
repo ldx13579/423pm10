@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}周菜单配置 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="bi bi-calendar-week text-primary"></i> 周菜单配置
+        </h2>
+        <div class="btn-group">
+            <a href="{{ url_for('admin_weekly_menu', week=week_number-1, year=year) }}" 
+               class="btn btn-outline-secondary">
+                <i class="bi bi-chevron-left"></i> 上周
+            </a>
+            <button class="btn btn-secondary" disabled>
+                第 {{ week_number }} 周 / {{ year }}年
+            </button>
+            <a href="{{ url_for('admin_weekly_menu', week=week_number+1, year=year) }}" 
+               class="btn btn-outline-secondary">
+                下周 <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="row">
+                {% for day in range(7) %}
+                    <div class="col-md-6 mb-4">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-header bg-info text-white">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-calendar-day"></i> {{ day_names[day] }}
+                                    <span class="badge bg-white text-info ms-2">
+                                        {% if menu_by_day.get(day) %}
+                                            {{ menu_by_day[day]|length }} 道菜
+                                        {% else %}
+                                            0 道菜
+                                        {% endif %}
+                                    </span>
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                {% if menu_by_day.get(day) %}
+                                    <div class="list-group list-group-flush">
+                                        {% for menu in menu_by_day[day] %}
+                                            <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                                <div>
+                                                    <strong>{{ menu.dish.name }}</strong>
+                                                    <br>
+                                                    <small class="text-muted">
+                                                        ¥{{ "%.2f"|format(menu.dish.price) }} | 
+                                                        {{ menu.dish.floor }}楼-{{ menu.dish.window }}号
+                                                    </small>
+                                                </div>
+                                                <form action="{{ url_for('admin_weekly_menu_remove', menu_id=menu.id) }}" method="POST">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <div class="text-center py-3 text-muted">
+                                        <i class="bi bi-inbox"></i> 暂无菜品
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm sticky-top" style="top: 80px;">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0"><i class="bi bi-plus-circle"></i> 添加菜品到菜单</h6>
+                </div>
+                <div class="card-body">
+                    <form action="{{ url_for('admin_weekly_menu_add') }}" method="POST">
+                        <input type="hidden" name="week_number" value="{{ week_number }}">
+                        <input type="hidden" name="year" value="{{ year }}">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">选择菜品</label>
+                            <select name="dish_id" class="form-select" required>
+                                <option value="">请选择菜品...</option>
+                                {% for dish in dishes %}
+                                    <option value="{{ dish.id }}">
+                                        {{ dish.name }} (¥{{ "%.2f"|format(dish.price) }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">选择星期</label>
+                            <select name="day_of_week" class="form-select" required>
+                                {% for day in range(7) %}
+                                    <option value="{{ day }}">{{ day_names[day] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">餐次类型</label>
+                            <select name="meal_type" class="form-select" required>
+                                <option value="breakfast">早餐</option>
+                                <option value="lunch" selected>午餐</option>
+                                <option value="dinner">晚餐</option>
+                            </select>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-plus-circle"></i> 添加到菜单
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <hr>
+                    
+                    <div class="alert alert-info small mb-0">
+                        <i class="bi bi-info-circle"></i> 
+                        周菜单配置决定了用户在"今日菜单"页面看到的菜品。
+                        只有添加到当天菜单的菜品才会显示在用户端。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

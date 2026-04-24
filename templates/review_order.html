@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}评价订单 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('orders') }}">我的订单</a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('order_detail', order_id=order.id) }}">{{ order.order_number }}</a></li>
+            <li class="breadcrumb-item active">发表评价</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0 text-white">
+                        <i class="bi bi-star"></i> 订单评价
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info mb-4">
+                        <i class="bi bi-info-circle"></i> 请对以下菜品进行评价，您的评价将帮助我们改进服务质量。
+                    </div>
+
+                    <form method="POST">
+                        {% for item in order_items %}
+                            {% set existing_review = current_user.reviews|selectattr('order_id', 'equalto', order.id)|selectattr('dish_id', 'equalto', item.dish_id)|first %}
+                            
+                            {% if not existing_review %}
+                            <div class="mb-4 p-3 border rounded">
+                                <h6 class="mb-3">
+                                    <i class="bi bi-egg-fried"></i> {{ item.dish.name }}
+                                    <span class="text-muted small ms-2">¥{{ "%.2f"|format(item.price) }} x {{ item.quantity }}</span>
+                                </h6>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">评分</label>
+                                    <div class="d-flex gap-2">
+                                        {% for i in range(1, 6) %}
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" 
+                                                       name="rating_{{ item.dish_id }}" 
+                                                       id="rating_{{ item.dish_id }}_{{ i }}" 
+                                                       value="{{ i }}" required>
+                                                <label class="form-check-label" for="rating_{{ item.dish_id }}_{{ i }}">
+                                                    {% for j in range(i) %}
+                                                        <i class="bi bi-star-fill text-warning"></i>
+                                                    {% endfor %}
+                                                    {% for j in range(5 - i) %}
+                                                        <i class="bi bi-star text-muted"></i>
+                                                    {% endfor %}
+                                                </label>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-0">
+                                    <label class="form-label">评价内容（可选）</label>
+                                    <textarea class="form-control" name="comment_{{ item.dish_id }}" 
+                                              rows="3" placeholder="分享您的用餐体验..."></textarea>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="mb-4 p-3 border rounded bg-light">
+                                <h6 class="mb-2">
+                                    <i class="bi bi-egg-fried"></i> {{ item.dish.name }}
+                                    <span class="badge bg-secondary ms-2">已评价</span>
+                                </h6>
+                                <div class="mb-2">
+                                    {% for i in range(5) %}
+                                        <i class="bi {% if i < existing_review.rating %}bi-star-fill text-warning{% else %}bi-star text-muted{% endif %}"></i>
+                                    {% endfor %}
+                                </div>
+                                {% if existing_review.comment %}
+                                    <p class="text-muted small mb-0">{{ existing_review.comment }}</p>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-warning btn-lg">
+                                <i class="bi bi-send"></i> 提交评价
+                            </button>
+                            <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> 返回订单详情
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
