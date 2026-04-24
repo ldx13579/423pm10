@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}订单详情 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('orders') }}">我的订单</a></li>
+            <li class="breadcrumb-item active">{{ order.order_number }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-receipt"></i> 订单详情
+                        <span class="badge {% if order.status == 'pending' %}bg-warning{% elif order.status == 'preparing' %}bg-info{% elif order.status == 'ready' %}bg-success{% elif order.status == 'completed' %}bg-secondary{% else %}bg-danger{% endif %} ms-2">
+                            {% if order.status == 'pending' %}待备餐
+                            {% elif order.status == 'preparing' %}备餐中
+                            {% elif order.status == 'ready' %}待取餐
+                            {% elif order.status == 'completed' %}已完成
+                            {% else %}已取消{% endif %}
+                        </span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>订单号：</strong>{{ order.order_number }}</p>
+                            <p class="mb-1"><strong>下单时间：</strong>{{ order.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                            <p class="mb-1"><strong>取餐位置：</strong>{{ order.floor }}楼-{{ order.window }}号窗口</p>
+                        </div>
+                        <div class="col-md-6">
+                            {% if order.pickup_code %}
+                                <div class="bg-light p-3 rounded text-center">
+                                    <p class="text-muted small mb-1">取餐码</p>
+                                    <span class="display-4 text-primary fw-bold">{{ order.pickup_code }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <h6 class="border-bottom pb-2 mb-3">订单内容</h6>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>菜品</th>
+                                    <th class="text-center">单价</th>
+                                    <th class="text-center">数量</th>
+                                    <th class="text-end">小计</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in order_items %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ item.dish.name }}</strong>
+                                            {% if item.dish.description %}
+                                                <br><small class="text-muted">{{ item.dish.description[:30] }}</small>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">¥{{ "%.2f"|format(item.price) }}</td>
+                                        <td class="text-center">{{ item.quantity }}</td>
+                                        <td class="text-end">¥{{ "%.2f"|format(item.subtotal) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="3" class="text-end"><strong>订单总额：</strong></td>
+                                    <td class="text-end text-primary h5">¥{{ "%.2f"|format(order.total_amount) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm sticky-top" style="top: 80px;">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> 订单状态</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-4">
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar {% if order.status == 'pending' %}bg-warning{% elif order.status == 'preparing' %}bg-info{% elif order.status == 'ready' or order.status == 'completed' %}bg-success{% endif %}" 
+                                 role="progressbar" 
+                                 style="width: {% if order.status == 'pending' %}25%{% elif order.status == 'preparing' %}50%{% elif order.status == 'ready' %}75%{% else %}100%{% endif %}">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="steps">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="step-circle {% if order.status in ['pending', 'preparing', 'ready', 'completed'] %}bg-success text-white{% else %}bg-light{% endif %} rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                                <i class="bi bi-check2"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">下单成功</h6>
+                                <small class="text-muted">订单已提交</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="step-circle {% if order.status in ['preparing', 'ready', 'completed'] %}bg-success text-white{% elif order.status == 'pending' %}bg-warning text-white{% else %}bg-light{% endif %} rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                                <i class="bi bi-stove"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">备餐中</h6>
+                                <small class="text-muted">厨师正在准备您的餐品</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="step-circle {% if order.status in ['ready', 'completed'] %}bg-success text-white{% elif order.status == 'preparing' %}bg-info text-white{% else %}bg-light{% endif %} rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                                <i class="bi bi-megaphone"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">待取餐</h6>
+                                <small class="text-muted">餐品已准备好，等待叫号</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center">
+                            <div class="step-circle {% if order.status == 'completed' %}bg-success text-white{% else %}bg-light{% endif %} rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">已完成</h6>
+                                <small class="text-muted">取餐完成，订单结束</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
