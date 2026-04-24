@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}">管理后台</a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('admin_dishes') }}">菜品管理</a></li>
+            <li class="breadcrumb-item active">{{ title }}</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-egg-fried"></i> {{ title }}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.name.label(class="form-label") }}
+                                {{ form.name(class="form-control", placeholder="请输入菜品名称") }}
+                                {% for error in form.name.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                {{ form.price.label(class="form-label") }}
+                                <div class="input-group">
+                                    <span class="input-group-text">¥</span>
+                                    {{ form.price(class="form-control", placeholder="0.00", step="0.01") }}
+                                </div>
+                                {% for error in form.price.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                {{ form.category.label(class="form-label") }}
+                                {{ form.category(class="form-select") }}
+                                {% for error in form.category.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.description.label(class="form-label") }}
+                            {{ form.description(class="form-control", rows="3", placeholder="请输入菜品描述（可选）") }}
+                            {% for error in form.description.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-3 mb-3">
+                                {{ form.stock.label(class="form-label") }}
+                                {{ form.stock(class="form-control", placeholder="库存量") }}
+                                {% for error in form.stock.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                {{ form.floor.label(class="form-label") }}
+                                {{ form.floor(class="form-control", placeholder="楼层") }}
+                                {% for error in form.floor.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                {{ form.window.label(class="form-label") }}
+                                {{ form.window(class="form-control", placeholder="窗口号") }}
+                                {% for error in form.window.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label d-block">&nbsp;</label>
+                                <div class="form-check form-switch mt-1">
+                                    {{ form.is_available(class="form-check-input") }}
+                                    {{ form.is_available.label(class="form-check-label") }}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        
+                        <h6 class="mb-3"><i class="bi bi-bar-chart-line"></i> 营养信息（可选）</h6>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                {{ form.calories.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.calories(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">kcal</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                {{ form.protein.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.protein(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">g</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                {{ form.carbohydrates.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.carbohydrates(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">g</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                {{ form.fat.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.fat(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">g</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                {{ form.fiber.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.fiber(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">g</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                {{ form.sodium.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.sodium(class="form-control", placeholder="0") }}
+                                    <span class="input-group-text">mg</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('admin_dishes') }}" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> 取消
+                            </a>
+                            {{ form.submit(class="btn btn-primary") }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

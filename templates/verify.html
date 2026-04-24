@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}取餐核销 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow-lg">
+                <div class="card-header bg-success text-white text-center py-4">
+                    <i class="bi bi-qr-code-scan display-4"></i>
+                    <h3 class="mt-2 mb-0">取餐核销</h3>
+                </div>
+                <div class="card-body p-5">
+                    <form method="POST">
+                        <div class="mb-4">
+                            <label class="form-label h5">请输入取餐码</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text">
+                                    <i class="bi bi-key"></i>
+                                </span>
+                                <input type="text" class="form-control text-center" 
+                                       name="pickup_code" id="pickup_code"
+                                       placeholder="请输入6位取餐码"
+                                       maxlength="6"
+                                       autocomplete="off"
+                                       autofocus>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="bi bi-check-circle"></i> 确认核销
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <hr class="my-4">
+                    
+                    <div class="text-center text-muted">
+                        <p class="mb-0">
+                            <i class="bi bi-info-circle"></i> 
+                            请顾客出示取餐码或扫描订单二维码
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-4 text-center">
+                <a href="{{ url_for('display') }}" class="btn btn-outline-primary" target="_blank">
+                    <i class="bi bi-display"></i> 查看大屏显示
+                </a>
+                <a href="{{ url_for('kitchen') }}" class="btn btn-outline-info ms-2">
+                    <i class="bi bi-stove"></i> 后厨系统
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('pickup_code');
+    if (input) {
+        input.focus();
+        input.addEventListener('input', function(e) {
+            this.value = this.value.replace(/[^0-9]/g, '');
+        });
+    }
+});
+</script>
+{% endblock %}
