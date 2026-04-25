@@ -1107,14 +1107,31 @@ def group_order_add_dish(group_id):
         flash('菜品不存在')
         return redirect(url_for('group_order_detail', group_id=group_id))
     
-    if dish.stock < quantity:
-        flash('库存不足')
-        return redirect(url_for('group_order_detail', group_id=group_id))
+    members = group_order.members.all()
+    total_selected = 0
+    existing_quantity = 0
+    existing_item = None
     
-    existing_item = GroupOrderItem.query.filter_by(
-        group_member_id=member.id,
-        dish_id=dish_id
-    ).first()
+    for m in members:
+        for i in m.items:
+            if i.dish_id == dish_id:
+                if m.id == member.id:
+                    existing_quantity = i.quantity
+                    existing_item = i
+                total_selected += i.quantity
+    
+    new_total = total_selected + quantity
+    available_quantity = dish.stock - total_selected
+    
+    if available_quantity < 0:
+        available_quantity = 0
+    
+    if quantity > available_quantity:
+        if total_selected > 0:
+            flash(f'{dish.name} 库存不足。当前团体已预订 {total_selected} 份，还可预订 {available_quantity} 份')
+        else:
+            flash(f'{dish.name} 库存不足。仅剩 {dish.stock} 份')
+        return redirect(url_for('group_order_detail', group_id=group_id))
     
     if existing_item:
         existing_item.quantity += quantity
@@ -1147,13 +1164,29 @@ def group_order_update_item(group_id, item_id):
         return redirect(url_for('group_order_detail', group_id=group_id))
     
     quantity = request.form.get('quantity', type=int)
+    dish = Dish.query.get(item.dish_id)
+    
     if quantity <= 0:
         db.session.delete(item)
     else:
-        dish = Dish.query.get(item.dish_id)
-        if dish and quantity > dish.stock:
-            flash('库存不足')
-            return redirect(url_for('group_order_detail', group_id=group_id))
+        if dish:
+            group_order = member.group_order
+            members = group_order.members.all()
+            
+            total_selected = 0
+            for m in members:
+                for i in m.items:
+                    if i.dish_id == item.dish_id and i.id != item.id:
+                        total_selected += i.quantity
+            
+            available_quantity = dish.stock - total_selected
+            
+            if available_quantity < 0:
+                available_quantity = 0
+            
+            if quantity > available_quantity:
+                flash(f'{dish.name} 库存不足。当前团体已预订 {total_selected} 份，还可预订 {available_quantity} 份')
+                return redirect(url_for('group_order_detail', group_id=group_id))
         
         item.quantity = quantity
         item.subtotal = quantity * item.price

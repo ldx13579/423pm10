@@ -85,11 +85,15 @@
                                         {% if dish.description %}{{ dish.description[:30] }}{% else %}美味佳肴{% endif %}
                                     </p>
                                     <div class="d-flex justify-content-between align-items-center">
-                                        <span class="text-primary fw-bold">¥{{ "%.2f"|format(dish.price) }}</span>
+                                        <div>
+                                            <span class="text-primary fw-bold">¥{{ "%.2f"|format(dish.price) }}</span>
+                                            <br><small class="text-muted">库存: {{ dish.stock }}</small>
+                                        </div>
                                         <form action="{{ url_for('group_order_add_dish', group_id=group_order.id) }}" method="POST" class="d-flex align-items-center">
                                             <input type="hidden" name="dish_id" value="{{ dish.id }}">
-                                            <input type="number" name="quantity" value="1" min="1" max="{{ dish.stock }}" 
-                                                   class="form-control form-control-sm" style="width: 60px;">
+                                            <input type="number" name="quantity" value="1" min="1" 
+                                                   class="form-control form-control-sm" style="width: 60px;"
+                                                   title="当前库存: {{ dish.stock }} 份">
                                             <button type="submit" class="btn btn-sm btn-primary ms-2">
                                                 <i class="bi bi-plus"></i>
                                             </button>
@@ -143,10 +147,12 @@
                                     {% if is_joinable %}
                                     <form action="{{ url_for('group_order_update_item', group_id=group_order.id, item_id=item.id) }}" 
                                           method="POST" class="d-inline">
-                                        <input type="number" name="quantity" value="{{ item.quantity }}" min="0" max="{{ item.dish.stock + item.quantity }}" 
-                                               class="form-control form-control-sm text-center" style="width: 80px; display: inline;">
+                                        <input type="number" name="quantity" value="{{ item.quantity }}" min="0" 
+                                               class="form-control form-control-sm text-center" style="width: 80px; display: inline;"
+                                               title="当前库存: {{ item.dish.stock }} 份">
                                         <button type="submit" class="btn btn-sm btn-outline-secondary">更新</button>
                                     </form>
+                                    <br><small class="text-muted">库存: {{ item.dish.stock }}</small>
                                     {% else %}
                                         {{ item.quantity }}
                                     {% endif %}
