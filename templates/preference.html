@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}饮食偏好 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+            <li class="breadcrumb-item active">饮食偏好设置</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-heart-pulse"></i> 饮食偏好设置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-fork-knife"></i> 饮食类型
+                                </label>
+                                {{ form.dietary_type(class="form-select") }}
+                                <small class="text-muted">选择您的饮食类型，系统将为您推荐合适的菜品</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-fire"></i> 辣味偏好
+                                </label>
+                                {{ form.spice_level(class="form-select") }}
+                                <small class="text-muted">选择您能接受的辣度等级</small>
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-exclamation-triangle"></i> 过敏原/忌口（可多选）
+                            </label>
+                            <p class="text-muted small mb-3">请选择您过敏或忌口的食物，系统将自动过滤相关菜品</p>
+                            
+                            <div class="row">
+                                {% for key, label in [
+                                    ('peanut', '花生'),
+                                    ('nut', '坚果'),
+                                    ('milk', '乳制品'),
+                                    ('egg', '蛋类'),
+                                    ('wheat', '小麦'),
+                                    ('soy', '大豆'),
+                                    ('fish', '鱼类'),
+                                    ('shellfish', '甲壳类'),
+                                    ('pork', '猪肉'),
+                                    ('beef', '牛肉'),
+                                    ('mutton', '羊肉'),
+                                    ('seafood', '海鲜'),
+                                ] %}
+                                <div class="col-6 col-md-4 mb-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" 
+                                               id="allergen_{{ key }}" 
+                                               name="allergens" value="{{ key }}"
+                                               {% if key in user_allergens %}checked{% endif %}>
+                                        <label class="form-check-label" for="allergen_{{ key }}">
+                                            {{ label }}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-graph-up"></i> 每日营养目标
+                            </label>
+                            <p class="text-muted small mb-3">设置您的每日营养目标，系统将统计您的营养摄入情况</p>
+                            
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label small">热量 (kcal)</label>
+                                    {{ form.daily_calories_goal(class="form-control", type="number") }}
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">蛋白质 (g)</label>
+                                    {{ form.protein_goal(class="form-control", type="number", step="0.1") }}
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">碳水化合物 (g)</label>
+                                    {{ form.carbs_goal(class="form-control", type="number", step="0.1") }}
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">脂肪 (g)</label>
+                                    {{ form.fat_goal(class="form-control", type="number", step="0.1") }}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('menu_filtered') }}" class="btn btn-outline-info">
+                                <i class="bi bi-filter"></i> 查看过滤后菜单
+                            </a>
+                            <a href="{{ url_for('nutrition') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-bar-chart-line"></i> 查看营养统计
+                            </a>
+                            {{ form.submit(class="btn btn-primary") }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
