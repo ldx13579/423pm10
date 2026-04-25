@@ -51,3 +51,80 @@ class ReviewForm(FlaskForm):
     ], coerce=int, validators=[DataRequired()])
     comment = TextAreaField('评价内容', validators=[Length(max=500)])
     submit = SubmitField('提交评价')
+
+class UserPreferenceForm(FlaskForm):
+    dietary_type = SelectField('饮食类型', choices=[
+        ('normal', '正常饮食'),
+        ('vegetarian', '素食'),
+        ('vegan', '纯素'),
+        ('halal', '清真'),
+        ('low_salt', '低盐'),
+        ('low_sugar', '低糖'),
+        ('low_fat', '低脂'),
+        ('high_protein', '高蛋白'),
+    ], validators=[DataRequired()])
+    
+    spice_level = SelectField('辣味偏好', choices=[
+        (1, '不辣'),
+        (2, '微辣'),
+        (3, '中辣'),
+        (4, '特辣'),
+    ], coerce=int, validators=[DataRequired()])
+    
+    allergens = SelectField('过敏原/忌口', choices=[
+        ('peanut', '花生'),
+        ('nut', '坚果'),
+        ('milk', '乳制品'),
+        ('egg', '蛋类'),
+        ('wheat', '小麦'),
+        ('soy', '大豆'),
+        ('fish', '鱼类'),
+        ('shellfish', '甲壳类'),
+        ('pork', '猪肉'),
+        ('beef', '牛肉'),
+        ('mutton', '羊肉'),
+        ('seafood', '海鲜'),
+    ], validate_choice=False, multiple=True)
+    
+    daily_calories_goal = IntegerField('每日热量目标(kcal)', validators=[NumberRange(min=1000, max=5000)], default=2000)
+    protein_goal = FloatField('蛋白质目标(g)', validators=[NumberRange(min=0)], default=60.0)
+    carbs_goal = FloatField('碳水化合物目标(g)', validators=[NumberRange(min=0)], default=250.0)
+    fat_goal = FloatField('脂肪目标(g)', validators=[NumberRange(min=0)], default=65.0)
+    
+    submit = SubmitField('保存设置')
+
+class GroupOrderForm(FlaskForm):
+    group_name = StringField('团体名称', validators=[DataRequired(), Length(max=100)])
+    group_type = SelectField('团体类型', choices=[
+        ('department', '部门'),
+        ('class', '班级'),
+        ('team', '团队'),
+        ('family', '家庭'),
+        ('other', '其他'),
+    ], validators=[DataRequired()])
+    floor = IntegerField('取餐楼层', validators=[DataRequired(), NumberRange(min=1)], default=1)
+    window = IntegerField('取餐窗口', validators=[DataRequired(), NumberRange(min=1)], default=1)
+    deadline_hours = IntegerField('截止时间(小时后)', validators=[NumberRange(min=1, max=24)], default=2)
+    submit = SubmitField('创建团体订单')
+
+class JoinGroupOrderForm(FlaskForm):
+    group_code = StringField('团体订单码', validators=[DataRequired(), Length(max=10)])
+    submit = SubmitField('加入团体订单')
+
+class AllergenForm(FlaskForm):
+    allergen_type = SelectField('过敏原类型', choices=[
+        ('peanut', '花生'),
+        ('nut', '坚果'),
+        ('milk', '乳制品'),
+        ('egg', '蛋类'),
+        ('wheat', '小麦'),
+        ('soy', '大豆'),
+        ('fish', '鱼类'),
+        ('shellfish', '甲壳类'),
+        ('spicy', '辛辣'),
+        ('pork', '猪肉'),
+        ('beef', '牛肉'),
+        ('mutton', '羊肉'),
+        ('seafood', '海鲜'),
+    ], validators=[DataRequired()])
+    submit = SubmitField('添加')

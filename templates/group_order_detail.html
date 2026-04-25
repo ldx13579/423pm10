@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}团体订单详情 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('group_orders') }}">团体订餐</a></li>
+            <li class="breadcrumb-item active">{{ group_order.group_name }}</li>
+        </ol>
+    </nav>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header {% if group_order.status == 'open' %}bg-success{% elif group_order.status == 'submitted' %}bg-info{% else %}bg-secondary{% endif %} text-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="mb-1">{{ group_order.group_name }}</h4>
+                    <small class="text-white-50">
+                        团体码: <strong class="text-white">{{ group_order.group_code }}</strong>
+                        &nbsp;|&nbsp;
+                        创建者: {{ group_order.creator.username }}
+                        &nbsp;|&nbsp;
+                        状态: 
+                        {% if group_order.status == 'open' %}加入中
+                        {% elif group_order.status == 'submitted' %}已提交
+                        {% elif group_order.status == 'closed' %}已关闭
+                        {% else %}{{ group_order.status }}{% endif %}
+                    </small>
+                </div>
+                <div class="text-end">
+                    <div class="h4 mb-0">¥{{ "%.2f"|format(group_order.total_amount) }}</div>
+                    <small class="text-white-50">{{ members|length }} 位成员</small>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <small class="text-muted">取餐位置</small>
+                    <p class="fw-bold mb-0">
+                        <i class="bi bi-geo-alt"></i> {{ group_order.floor }}楼-{{ group_order.window }}号窗口
+                    </p>
+                </div>
+                <div class="col-md-3">
+                    <small class="text-muted">创建时间</small>
+                    <p class="fw-bold mb-0">{{ group_order.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                </div>
+                {% if group_order.deadline %}
+                <div class="col-md-3">
+                    <small class="text-muted">截止时间</small>
+                    <p class="fw-bold mb-0 text-warning">
+                        <i class="bi bi-clock"></i> {{ group_order.deadline.strftime('%Y-%m-%d %H:%M') }}
+                    </p>
+                </div>
+                {% endif %}
+                <div class="col-md-3">
+                    <small class="text-muted">团体类型</small>
+                    <p class="fw-bold mb-0">
+                        {% if group_order.group_type == 'department' %}部门
+                        {% elif group_order.group_type == 'class' %}班级
+                        {% elif group_order.group_type == 'team' %}团队
+                        {% elif group_order.group_type == 'family' %}家庭
+                        {% else %}其他{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if is_joinable %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-plus-circle"></i> 选择菜品加入我的订单</h5>
+        </div>
+        <div class="card-body">
+            {% if available_dishes %}
+                <div class="row">
+                    {% for dish in available_dishes %}
+                        <div class="col-md-3 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title">{{ dish.name }}</h6>
+                                    <p class="card-text text-muted small mb-2">
+                                        {% if dish.description %}{{ dish.description[:30] }}{% else %}美味佳肴{% endif %}
+                                    </p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-primary fw-bold">¥{{ "%.2f"|format(dish.price) }}</span>
+                                        <form action="{{ url_for('group_order_add_dish', group_id=group_order.id) }}" method="POST" class="d-flex align-items-center">
+                                            <input type="hidden" name="dish_id" value="{{ dish.id }}">
+                                            <input type="number" name="quantity" value="1" min="1" max="{{ dish.stock }}" 
+                                                   class="form-control form-control-sm" style="width: 60px;">
+                                            <button type="submit" class="btn btn-sm btn-primary ms-2">
+                                                <i class="bi bi-plus"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox display-4"></i>
+                    <p class="mt-2 mb-0">暂无可用菜品</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if my_items %}
+    <div class="card shadow-sm mb-4 border-primary">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-cart3"></i> 我的订单</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>菜品</th>
+                            <th class="text-center">单价</th>
+                            <th class="text-center">数量</th>
+                            <th class="text-end">小计</th>
+                            {% if is_joinable %}
+                            <th class="text-end">操作</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in my_items %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.dish.name }}</strong>
+                                    {% if item.dish.description %}
+                                        <br><small class="text-muted">{{ item.dish.description[:40] }}</small>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">¥{{ "%.2f"|format(item.price) }}</td>
+                                <td class="text-center">
+                                    {% if is_joinable %}
+                                    <form action="{{ url_for('group_order_update_item', group_id=group_order.id, item_id=item.id) }}" 
+                                          method="POST" class="d-inline">
+                                        <input type="number" name="quantity" value="{{ item.quantity }}" min="0" max="{{ item.dish.stock + item.quantity }}" 
+                                               class="form-control form-control-sm text-center" style="width: 80px; display: inline;">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">更新</button>
+                                    </form>
+                                    {% else %}
+                                        {{ item.quantity }}
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-bold">¥{{ "%.2f"|format(item.subtotal) }}</td>
+                                {% if is_joinable %}
+                                <td class="text-end">
+                                    <form action="{{ url_for('group_order_update_item', group_id=group_order.id, item_id=item.id) }}" 
+                                          method="POST" class="d-inline"
+                                          onsubmit="return confirm('确定要移除这个菜品吗？')">
+                                        <input type="hidden" name="quantity" value="0">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="3" class="text-end fw-bold">我的订单总额:</td>
+                            <td class="text-end text-primary fw-bold h5">
+                                ¥{{ "%.2f"|format(my_member.amount if my_member else 0) }}
+                            </td>
+                            {% if is_joinable %}
+                            <td></td>
+                            {% endif %}
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% else %}
+        {% if is_joinable %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body text-center py-4 text-muted">
+                <i class="bi bi-cart-x display-4"></i>
+                <p class="mt-2 mb-0">您还没有选择任何菜品，请从上方选择您想要的菜品</p>
+            </div>
+        </div>
+        {% endif %}
+    {% endif %}
+
+    {% if is_owner %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0"><i class="bi bi-people"></i> 所有成员订单</h5>
+        </div>
+        <div class="card-body">
+            {% for member in members %}
+            <div class="card mb-3 border-light">
+                <div class="card-header bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">
+                            <i class="bi bi-person-circle"></i> {{ member.member_name }}
+                            {% if member.user_id == group_order.creator_id %}
+                                <span class="badge bg-primary ms-2">创建者</span>
+                            {% endif %}
+                        </h6>
+                        <span class="fw-bold text-primary">¥{{ "%.2f"|format(member.amount) }}</span>
+                    </div>
+                </div>
+                <div class="card-body py-2">
+                    {% set member_items = member.items.all() %}
+                    {% if member_items %}
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>菜品</th>
+                                        <th class="text-center">单价</th>
+                                        <th class="text-center">数量</th>
+                                        <th class="text-end">小计</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in member_items %}
+                                        <tr>
+                                            <td>{{ item.dish.name }}</td>
+                                            <td class="text-center">¥{{ "%.2f"|format(item.price) }}</td>
+                                            <td class="text-center">{{ item.quantity }}</td>
+                                            <td class="text-end">¥{{ "%.2f"|format(item.subtotal) }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted mb-0">该成员还没有选择任何菜品</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if is_owner and group_order.status == 'open' %}
+    <div class="card shadow-sm border-success">
+        <div class="card-body text-center py-4">
+            <h5 class="mb-3">团体订单汇总</h5>
+            <p class="mb-4">
+                <strong class="h3 text-primary">¥{{ "%.2f"|format(group_order.total_amount) }}</strong>
+                <br>
+                <small class="text-muted">
+                    {{ members|length }} 位成员
+                </small>
+            </p>
+            <form action="{{ url_for('group_order_checkout', group_id=group_order.id) }}" method="POST"
+                  onsubmit="return confirm('确定要提交团体订单吗？提交后将生成统一的取餐码。')">
+                <button type="submit" class="btn btn-success btn-lg px-5">
+                    <i class="bi bi-check-circle"></i> 提交团体订单并合并支付
+                </button>
+            </form>
+            <p class="text-muted small mt-3">
+                提交后将生成统一的订单号和取餐码，所有成员的菜品将合并到同一订单
+            </p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

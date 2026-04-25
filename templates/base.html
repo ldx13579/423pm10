@@ -113,6 +113,26 @@
                                 <i class="bi bi-receipt"></i> 我的订单
                             </a>
                         </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" id="featuresDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-star"></i> 更多功能
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{{ url_for('group_orders') }}">
+                                    <i class="bi bi-people"></i> 团体订餐
+                                </a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('preference') }}">
+                                    <i class="bi bi-heart"></i> 饮食偏好
+                                </a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('nutrition') }}">
+                                    <i class="bi bi-bar-chart-line"></i> 营养统计
+                                </a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="{{ url_for('menu_filtered') }}">
+                                    <i class="bi bi-filter"></i> 智能过滤菜单
+                                </a></li>
+                            </ul>
+                        </li>
                         {% if current_user.is_admin() %}
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ url_for('admin_dashboard') }}">

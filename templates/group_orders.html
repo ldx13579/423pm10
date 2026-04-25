@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}团体订餐 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+            <li class="breadcrumb-item active">团体订餐</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-people text-primary"></i> 团体订餐</h2>
+        <div class="btn-group">
+            <a href="{{ url_for('group_order_join') }}" class="btn btn-outline-info">
+                <i class="bi bi-key"></i> 输入团体码加入
+            </a>
+            <a href="{{ url_for('group_order_create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> 创建团体订单
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-person-plus"></i> 我创建的团体订单
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if created_groups %}
+                        <div class="list-group list-group-flush">
+                            {% for group in created_groups %}
+                                <a href="{{ url_for('group_order_detail', group_id=group.id) }}" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">{{ group.group_name }}</h6>
+                                            <small class="text-muted">
+                                                团体码: <strong class="text-primary">{{ group.group_code }}</strong>
+                                                &nbsp;|&nbsp;
+                                                {{ group.members.count() }} 人
+                                            </small>
+                                        </div>
+                                        <span class="badge {% if group.status == 'open' %}bg-success{% elif group.status == 'submitted' %}bg-info{% else %}bg-secondary{% endif %}">
+                                            {% if group.status == 'open' %}加入中
+                                            {% elif group.status == 'submitted' %}已提交
+                                            {% elif group.status == 'closed' %}已关闭
+                                            {% else %}{{ group.status }}{% endif %}
+                                        </span>
+                                    </div>
+                                    <div class="mt-2">
+                                        <small class="text-muted">
+                                            <i class="bi bi-currency-yen"></i> 总额: ¥{{ "%.2f"|format(group.total_amount) }}
+                                            &nbsp;|&nbsp;
+                                            <i class="bi bi-geo-alt"></i> {{ group.floor }}楼-{{ group.window }}号
+                                        </small>
+                                    </div>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox display-4"></i>
+                            <p class="mt-2 mb-0">您还没有创建任何团体订单</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-person-check"></i> 我加入的团体订单
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if joined_groups %}
+                        <div class="list-group list-group-flush">
+                            {% for group in joined_groups %}
+                                <a href="{{ url_for('group_order_detail', group_id=group.id) }}" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">{{ group.group_name }}</h6>
+                                            <small class="text-muted">
+                                                创建者: {{ group.creator.username }}
+                                                &nbsp;|&nbsp;
+                                                团体码: {{ group.group_code }}
+                                            </small>
+                                        </div>
+                                        <span class="badge {% if group.status == 'open' %}bg-success{% elif group.status == 'submitted' %}bg-info{% else %}bg-secondary{% endif %}">
+                                            {% if group.status == 'open' %}加入中
+                                            {% elif group.status == 'submitted' %}已提交
+                                            {% elif group.status == 'closed' %}已关闭
+                                            {% else %}{{ group.status }}{% endif %}
+                                        </span>
+                                    </div>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox display-4"></i>
+                            <p class="mt-2 mb-0">您还没有加入任何团体订单</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-globe"></i> 可加入的公开团体订单
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if open_groups %}
+                <div class="row">
+                    {% for group in open_groups %}
+                        {% if group.creator_id != current_user.id %}
+                            <div class="col-md-4 mb-3">
+                                <div class="card border-success">
+                                    <div class="card-body">
+                                        <h6 class="card-title">{{ group.group_name }}</h6>
+                                        <p class="card-text small text-muted mb-2">
+                                            <i class="bi bi-person"></i> 创建者: {{ group.creator.username }}<br>
+                                            <i class="bi bi-people"></i> 已加入: {{ group.members.count() }} 人<br>
+                                            <i class="bi bi-geo-alt"></i> 取餐: {{ group.floor }}楼-{{ group.window }}号
+                                        </p>
+                                        {% if group.deadline %}
+                                            <p class="card-text small text-warning">
+                                                <i class="bi bi-clock"></i> 截止时间: {{ group.deadline.strftime('%Y-%m-%d %H:%M') }}
+                                            </p>
+                                        {% endif %}
+                                        <a href="{{ url_for('group_order_join') }}" class="btn btn-outline-success btn-sm">
+                                            <i class="bi bi-key"></i> 输入团体码加入
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox display-4"></i>
+                    <p class="mt-2 mb-0">当前没有可加入的团体订单</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

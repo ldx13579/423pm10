@@ -198,3 +198,145 @@ class Alert(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     dish = db.relationship('Dish', backref='alerts')
+
+ALLERGEN_TYPES = [
+    ('peanut', '花生'),
+    ('nut', '坚果'),
+    ('milk', '乳制品'),
+    ('egg', '蛋类'),
+    ('wheat', '小麦'),
+    ('soy', '大豆'),
+    ('fish', '鱼类'),
+    ('shellfish', '甲壳类'),
+    ('spicy', '辛辣'),
+    ('pork', '猪肉'),
+    ('beef', '牛肉'),
+    ('mutton', '羊肉'),
+    ('seafood', '海鲜'),
+]
+
+DIETARY_TYPES = [
+    ('normal', '正常饮食'),
+    ('vegetarian', '素食'),
+    ('vegan', '纯素'),
+    ('halal', '清真'),
+    ('low_salt', '低盐'),
+    ('low_sugar', '低糖'),
+    ('low_fat', '低脂'),
+    ('high_protein', '高蛋白'),
+]
+
+class UserPreference(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, unique=True)
+    dietary_type = db.Column(db.String(50), default='normal')
+    allergens = db.Column(db.Text)
+    spice_level = db.Column(db.Integer, default=2)
+    favorite_categories = db.Column(db.Text)
+    daily_calories_goal = db.Column(db.Integer, default=2000)
+    protein_goal = db.Column(db.Float, default=60.0)
+    carbs_goal = db.Column(db.Float, default=250.0)
+    fat_goal = db.Column(db.Float, default=65.0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    user = db.relationship('User', backref=db.backref('preference', uselist=False))
+    
+    def get_allergens_list(self):
+        if self.allergens:
+            return self.allergens.split(',')
+        return []
+    
+    def set_allergens_list(self, allergens_list):
+        if allergens_list:
+            self.allergens = ','.join(allergens_list)
+        else:
+            self.allergens = None
+    
+    def get_favorite_categories_list(self):
+        if self.favorite_categories:
+            return self.favorite_categories.split(',')
+        return []
+    
+    def set_favorite_categories_list(self, categories):
+        if categories:
+            self.favorite_categories = ','.join(categories)
+        else:
+            self.favorite_categories = None
+
+class DishAllergen(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    dish_id = db.Column(db.Integer, db.ForeignKey('dish.id'), nullable=False)
+    allergen_type = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    dish = db.relationship('Dish', backref='allergens')
+    
+    __table_args__ = (db.UniqueConstraint('dish_id', 'allergen_type'),)
+
+class GroupOrder(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    group_code = db.Column(db.String(10), unique=True, nullable=False)
+    group_name = db.Column(db.String(100), nullable=False)
+    group_type = db.Column(db.String(20), default='department')
+    creator_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    status = db.Column(db.String(20), default='open')
+    floor = db.Column(db.Integer, default=1)
+    window = db.Column(db.Integer, default=1)
+    deadline = db.Column(db.DateTime)
+    total_amount = db.Column(db.Float, default=0.0)
+    pickup_code = db.Column(db.String(6), unique=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    creator = db.relationship('User', backref='created_group_orders')
+    members = db.relationship('GroupOrderMember', backref='group_order', lazy='dynamic', cascade='all, delete-orphan')
+    
+    def calculate_total(self):
+        total = 0.0
+        for member in self.members:
+            for item in member.items:
+                total += item.subtotal
+        self.total_amount = total
+        return total
+    
+    def is_owner(self, user_id):
+        return self.creator_id == user_id
+    
+    def is_joinable(self):
+        if self.status != 'open':
+            return False
+        if self.deadline and datetime.utcnow() > self.deadline:
+            return False
+        return True
+
+class GroupOrderMember(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    group_order_id = db.Column(db.Integer, db.ForeignKey('group_order.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    member_name = db.Column(db.String(64))
+    is_paid = db.Column(db.Boolean, default=False)
+    amount = db.Column(db.Float, default=0.0)
+    joined_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    user = db.relationship('User', backref='group_memberships')
+    items = db.relationship('GroupOrderItem', backref='member', lazy='dynamic', cascade='all, delete-orphan')
+    
+    __table_args__ = (db.UniqueConstraint('group_order_id', 'user_id'),)
+    
+    def calculate_amount(self):
+        total = 0.0
+        for item in self.items:
+            total += item.subtotal
+        self.amount = total
+        return total
+
+class GroupOrderItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    group_member_id = db.Column(db.Integer, db.ForeignKey('group_order_member.id'), nullable=False)
+    dish_id = db.Column(db.Integer, db.ForeignKey('dish.id'), nullable=False)
+    quantity = db.Column(db.Integer, default=1)
+    price = db.Column(db.Float, nullable=False)
+    subtotal = db.Column(db.Float, nullable=False)
+    
+    dish = db.relationship('Dish')

@@ -3,11 +3,11 @@ from flask_login import login_user, logout_user, login_required, current_user
 from config import Config
 import random
 import string
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from functools import wraps
-from sqlalchemy import func, desc
+from sqlalchemy import func, desc, and_
 from extensions import db, login_manager
-from forms import LoginForm, RegistrationForm, DishForm, ReviewForm
+from forms import LoginForm, RegistrationForm, DishForm, ReviewForm, UserPreferenceForm, GroupOrderForm, JoinGroupOrderForm, AllergenForm
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -17,7 +17,12 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = '请先登录以访问此页面。'
 
-from models import User, Dish, NutritionInfo, Order, OrderItem, Review, KitchenStation, CallNumber, WeeklyMenu, Alert
+from models import (
+    User, Dish, NutritionInfo, Order, OrderItem, Review, 
+    KitchenStation, CallNumber, WeeklyMenu, Alert,
+    UserPreference, DishAllergen, GroupOrder, GroupOrderMember, 
+    GroupOrderItem, ALLERGEN_TYPES, DIETARY_TYPES
+)
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -800,6 +805,529 @@ def admin_weekly_menu_remove(menu_id):
     db.session.commit()
     flash('菜品已从周菜单移除')
     return redirect(url_for('admin_weekly_menu', week=week_number, year=year))
+
+def generate_group_code():
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+
+def get_or_create_preference(user_id):
+    pref = UserPreference.query.filter_by(user_id=user_id).first()
+    if not pref:
+        pref = UserPreference(user_id=user_id)
+        db.session.add(pref)
+        db.session.commit()
+    return pref
+
+def get_allergen_name(allergen_type):
+    allergen_dict = dict(ALLERGEN_TYPES)
+    return allergen_dict.get(allergen_type, allergen_type)
+
+def get_dietary_name(dietary_type):
+    dietary_dict = dict(DIETARY_TYPES)
+    return dietary_dict.get(dietary_type, dietary_type)
+
+def filter_dishes_by_preference(dishes, preference):
+    if not preference:
+        return dishes, []
+    
+    filtered = []
+    warnings = []
+    user_allergens = preference.get_allergens_list()
+    
+    for dish in dishes:
+        dish_allergens = [a.allergen_type for a in dish.allergens]
+        
+        has_allergen = any(allergen in dish_allergens for allergen in user_allergens)
+        
+        if has_allergen:
+            allergen_names = [get_allergen_name(a) for a in dish_allergens if a in user_allergens]
+            warnings.append({
+                'dish_id': dish.id,
+                'dish_name': dish.name,
+                'allergens': allergen_names,
+                'message': f'包含您的忌口成分：{", ".join(allergen_names)}'
+            })
+        
+        if not has_allergen:
+            filtered.append(dish)
+    
+    return filtered, warnings
+
+@app.route('/preference', methods=['GET', 'POST'])
+@login_required
+def preference():
+    pref = get_or_create_preference(current_user.id)
+    form = UserPreferenceForm(obj=pref)
+    
+    if request.method == 'GET':
+        form.allergens.data = pref.get_allergens_list()
+    
+    if form.validate_on_submit():
+        pref.dietary_type = form.dietary_type.data
+        pref.spice_level = form.spice_level.data
+        pref.daily_calories_goal = form.daily_calories_goal.data
+        pref.protein_goal = form.protein_goal.data
+        pref.carbs_goal = form.carbs_goal.data
+        pref.fat_goal = form.fat_goal.data
+        
+        selected_allergens = form.allergens.data if form.allergens.data else []
+        pref.set_allergens_list(selected_allergens)
+        
+        db.session.commit()
+        flash('偏好设置已保存！')
+        return redirect(url_for('preference'))
+    
+    allergen_names = {k: v for k, v in ALLERGEN_TYPES}
+    user_allergens = pref.get_allergens_list()
+    
+    return render_template('preference.html', 
+                         form=form, 
+                         pref=pref,
+                         allergen_names=allergen_names,
+                         user_allergens=user_allergens,
+                         get_dietary_name=get_dietary_name)
+
+@app.route('/menu/filter', methods=['GET', 'POST'])
+@login_required
+def menu_filtered():
+    pref = get_or_create_preference(current_user.id)
+    
+    today = datetime.now()
+    week_number = today.isocalendar()[1]
+    day_of_week = today.weekday()
+    
+    weekly_menus = WeeklyMenu.query.filter_by(
+        year=today.year,
+        week_number=week_number,
+        day_of_week=day_of_week
+    ).all()
+    
+    dish_ids = [wm.dish_id for wm in weekly_menus]
+    
+    if dish_ids:
+        dishes = Dish.query.filter(
+            Dish.id.in_(dish_ids),
+            Dish.is_available == True,
+            Dish.stock > 0
+        ).all()
+    else:
+        dishes = Dish.query.filter_by(is_available=True).filter(Dish.stock > 0).all()
+    
+    filtered_dishes, warnings = filter_dishes_by_preference(dishes, pref)
+    
+    categories = {}
+    for dish in filtered_dishes:
+        if dish.category not in categories:
+            categories[dish.category] = []
+        categories[dish.category].append(dish)
+    
+    category_names = {
+        'hot_dish': '热菜',
+        'cold_dish': '凉菜',
+        'soup': '汤品',
+        'staple': '主食',
+        'drink': '饮品',
+        'dessert': '甜点'
+    }
+    
+    return render_template('menu_filtered.html', 
+                         categories=categories, 
+                         category_names=category_names,
+                         warnings=warnings,
+                         pref=pref)
+
+@app.route('/group-orders')
+@login_required
+def group_orders():
+    created_groups = GroupOrder.query.filter_by(creator_id=current_user.id).order_by(desc(GroupOrder.created_at)).all()
+    
+    joined_memberships = GroupOrderMember.query.filter_by(user_id=current_user.id).all()
+    joined_groups = [m.group_order for m in joined_memberships]
+    
+    open_groups = GroupOrder.query.filter_by(status='open').all()
+    
+    return render_template('group_orders.html',
+                         created_groups=created_groups,
+                         joined_groups=joined_groups,
+                         open_groups=open_groups)
+
+@app.route('/group-order/create', methods=['GET', 'POST'])
+@login_required
+def group_order_create():
+    form = GroupOrderForm()
+    
+    if form.validate_on_submit():
+        deadline = datetime.utcnow() + timedelta(hours=form.deadline_hours.data)
+        
+        group_order = GroupOrder(
+            group_code=generate_group_code(),
+            group_name=form.group_name.data,
+            group_type=form.group_type.data,
+            creator_id=current_user.id,
+            status='open',
+            floor=form.floor.data,
+            window=form.window.data,
+            deadline=deadline
+        )
+        db.session.add(group_order)
+        db.session.flush()
+        
+        member = GroupOrderMember(
+            group_order_id=group_order.id,
+            user_id=current_user.id,
+            member_name=current_user.username
+        )
+        db.session.add(member)
+        db.session.commit()
+        
+        flash(f'团体订单已创建！团体码：{group_order.group_code}')
+        return redirect(url_for('group_order_detail', group_id=group_order.id))
+    
+    return render_template('group_order_form.html', form=form, title='创建团体订单')
+
+@app.route('/group-order/join', methods=['GET', 'POST'])
+@login_required
+def group_order_join():
+    form = JoinGroupOrderForm()
+    
+    if form.validate_on_submit():
+        group_code = form.group_code.data.strip().upper()
+        group_order = GroupOrder.query.filter_by(group_code=group_code).first()
+        
+        if not group_order:
+            flash('团体订单码无效')
+            return render_template('group_order_join.html', form=form)
+        
+        if not group_order.is_joinable():
+            flash('该团体订单已关闭或已过期')
+            return render_template('group_order_join.html', form=form)
+        
+        existing_member = GroupOrderMember.query.filter_by(
+            group_order_id=group_order.id,
+            user_id=current_user.id
+        ).first()
+        
+        if existing_member:
+            flash('您已加入该团体订单')
+            return redirect(url_for('group_order_detail', group_id=group_order.id))
+        
+        member = GroupOrderMember(
+            group_order_id=group_order.id,
+            user_id=current_user.id,
+            member_name=current_user.username
+        )
+        db.session.add(member)
+        db.session.commit()
+        
+        flash(f'已成功加入团体订单：{group_order.group_name}')
+        return redirect(url_for('group_order_detail', group_id=group_order.id))
+    
+    return render_template('group_order_join.html', form=form)
+
+@app.route('/group-order/<int:group_id>')
+@login_required
+def group_order_detail(group_id):
+    group_order = GroupOrder.query.get_or_404(group_id)
+    
+    is_owner = group_order.is_owner(current_user.id)
+    is_member = GroupOrderMember.query.filter_by(
+        group_order_id=group_id,
+        user_id=current_user.id
+    ).first() is not None
+    
+    if not is_owner and not is_member:
+        flash('您没有权限查看此团体订单')
+        return redirect(url_for('group_orders'))
+    
+    members = group_order.members.all()
+    group_order.calculate_total()
+    db.session.commit()
+    
+    my_member = GroupOrderMember.query.filter_by(
+        group_order_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    my_items = []
+    if my_member:
+        my_items = my_member.items.all()
+    
+    today = datetime.now()
+    week_number = today.isocalendar()[1]
+    day_of_week = today.weekday()
+    
+    weekly_menus = WeeklyMenu.query.filter_by(
+        year=today.year,
+        week_number=week_number,
+        day_of_week=day_of_week
+    ).all()
+    
+    dish_ids = [wm.dish_id for wm in weekly_menus]
+    
+    if dish_ids:
+        available_dishes = Dish.query.filter(
+            Dish.id.in_(dish_ids),
+            Dish.is_available == True,
+            Dish.stock > 0
+        ).all()
+    else:
+        available_dishes = Dish.query.filter_by(is_available=True).filter(Dish.stock > 0).all()
+    
+    return render_template('group_order_detail.html',
+                         group_order=group_order,
+                         members=members,
+                         my_member=my_member,
+                         my_items=my_items,
+                         available_dishes=available_dishes,
+                         is_owner=is_owner,
+                         is_joinable=group_order.is_joinable())
+
+@app.route('/group-order/<int:group_id>/add-dish', methods=['POST'])
+@login_required
+def group_order_add_dish(group_id):
+    group_order = GroupOrder.query.get_or_404(group_id)
+    
+    member = GroupOrderMember.query.filter_by(
+        group_order_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    if not member:
+        flash('您不是该团体订单的成员')
+        return redirect(url_for('group_orders'))
+    
+    if not group_order.is_joinable():
+        flash('该团体订单已关闭')
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    dish_id = request.form.get('dish_id', type=int)
+    quantity = request.form.get('quantity', 1, type=int)
+    
+    dish = Dish.query.get(dish_id)
+    if not dish:
+        flash('菜品不存在')
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    if dish.stock < quantity:
+        flash('库存不足')
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    existing_item = GroupOrderItem.query.filter_by(
+        group_member_id=member.id,
+        dish_id=dish_id
+    ).first()
+    
+    if existing_item:
+        existing_item.quantity += quantity
+        existing_item.subtotal = existing_item.quantity * dish.price
+    else:
+        item = GroupOrderItem(
+            group_member_id=member.id,
+            dish_id=dish_id,
+            quantity=quantity,
+            price=dish.price,
+            subtotal=dish.price * quantity
+        )
+        db.session.add(item)
+    
+    member.calculate_amount()
+    group_order.calculate_total()
+    db.session.commit()
+    
+    flash(f'已添加 {dish.name} x{quantity}')
+    return redirect(url_for('group_order_detail', group_id=group_id))
+
+@app.route('/group-order/<int:group_id>/update-item/<int:item_id>', methods=['POST'])
+@login_required
+def group_order_update_item(group_id, item_id):
+    item = GroupOrderItem.query.get_or_404(item_id)
+    member = item.member
+    
+    if member.user_id != current_user.id:
+        flash('您没有权限修改此项目')
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    quantity = request.form.get('quantity', type=int)
+    if quantity <= 0:
+        db.session.delete(item)
+    else:
+        dish = Dish.query.get(item.dish_id)
+        if dish and quantity > dish.stock:
+            flash('库存不足')
+            return redirect(url_for('group_order_detail', group_id=group_id))
+        
+        item.quantity = quantity
+        item.subtotal = quantity * item.price
+    
+    member.calculate_amount()
+    group_order = member.group_order
+    group_order.calculate_total()
+    db.session.commit()
+    
+    return redirect(url_for('group_order_detail', group_id=group_id))
+
+@app.route('/group-order/<int:group_id>/checkout', methods=['POST'])
+@login_required
+def group_order_checkout(group_id):
+    group_order = GroupOrder.query.get_or_404(group_id)
+    
+    if not group_order.is_owner(current_user.id):
+        flash('只有创建者可以提交团体订单')
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    members = group_order.members.all()
+    
+    stock_errors = []
+    for member in members:
+        for item in member.items:
+            dish = Dish.query.get(item.dish_id)
+            if not dish:
+                stock_errors.append(f'{member.member_name}: 菜品不存在')
+                continue
+            if dish.stock < item.quantity:
+                stock_errors.append(f'{member.member_name}: {dish.name} 库存不足')
+    
+    if stock_errors:
+        for error in stock_errors:
+            flash(error)
+        return redirect(url_for('group_order_detail', group_id=group_id))
+    
+    group_order.status = 'submitted'
+    group_order.pickup_code = generate_pickup_code()
+    
+    order = Order(
+        order_number=generate_order_number(),
+        pickup_code=group_order.pickup_code,
+        user_id=group_order.creator_id,
+        total_amount=group_order.total_amount,
+        floor=group_order.floor,
+        window=group_order.window,
+        status=Config.ORDER_STATUS_PENDING
+    )
+    db.session.add(order)
+    db.session.flush()
+    
+    for member in members:
+        for item in member.items:
+            order_item = OrderItem(
+                order_id=order.id,
+                dish_id=item.dish_id,
+                quantity=item.quantity,
+                price=item.price,
+                subtotal=item.subtotal
+            )
+            db.session.add(order_item)
+            
+            dish = Dish.query.get(item.dish_id)
+            if dish:
+                dish.stock -= item.quantity
+                if dish.stock <= 0:
+                    dish.is_available = False
+    
+    call_number = CallNumber(
+        order_id=order.id,
+        display_number=order.order_number[-4:],
+        floor=order.floor,
+        window=order.window
+    )
+    db.session.add(call_number)
+    
+    db.session.commit()
+    
+    flash(f'团体订单已提交！取餐码：{group_order.pickup_code}')
+    return redirect(url_for('order_detail', order_id=order.id))
+
+@app.route('/nutrition')
+@login_required
+def nutrition():
+    today = date.today()
+    start_of_week = today - timedelta(days=today.weekday())
+    
+    daily_stats = []
+    for i in range(7):
+        day_date = start_of_week + timedelta(days=i)
+        stats = calculate_daily_nutrition(current_user.id, day_date)
+        daily_stats.append({
+            'date': day_date,
+            'day_name': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][i],
+            'stats': stats
+        })
+    
+    pref = get_or_create_preference(current_user.id)
+    
+    today_stats = calculate_daily_nutrition(current_user.id, today)
+    
+    orders = Order.query.filter_by(
+        user_id=current_user.id
+    ).filter(
+        func.date(Order.created_at) >= start_of_week
+    ).order_by(desc(Order.created_at)).all()
+    
+    return render_template('nutrition.html',
+                         daily_stats=daily_stats,
+                         today_stats=today_stats,
+                         pref=pref,
+                         orders=orders,
+                         today=today)
+
+def calculate_daily_nutrition(user_id, date_target):
+    orders = Order.query.filter_by(user_id=user_id).filter(
+        func.date(Order.created_at) == date_target,
+        Order.status != Config.ORDER_STATUS_CANCELLED
+    ).all()
+    
+    total_calories = 0.0
+    total_protein = 0.0
+    total_carbs = 0.0
+    total_fat = 0.0
+    total_fiber = 0.0
+    total_sodium = 0.0
+    total_amount = 0.0
+    
+    for order in orders:
+        total_amount += order.total_amount
+        order_items = OrderItem.query.filter_by(order_id=order.id).all()
+        
+        for item in order_items:
+            dish = item.dish
+            if dish and dish.nutrition:
+                nutrition = dish.nutrition
+                quantity = item.quantity
+                total_calories += nutrition.calories * quantity
+                total_protein += nutrition.protein * quantity
+                total_carbs += nutrition.carbohydrates * quantity
+                total_fat += nutrition.fat * quantity
+                total_fiber += nutrition.fiber * quantity
+                total_sodium += nutrition.sodium * quantity
+    
+    return {
+        'calories': total_calories,
+        'protein': total_protein,
+        'carbs': total_carbs,
+        'fat': total_fat,
+        'fiber': total_fiber,
+        'sodium': total_sodium,
+        'amount': total_amount,
+        'order_count': len(orders)
+    }
+
+@app.route('/api/nutrition/today')
+@login_required
+def api_nutrition_today():
+    today = date.today()
+    stats = calculate_daily_nutrition(current_user.id, today)
+    pref = get_or_create_preference(current_user.id)
+    
+    return jsonify({
+        'success': True,
+        'today': today.isoformat(),
+        'nutrition': stats,
+        'goals': {
+            'calories': pref.daily_calories_goal,
+            'protein': pref.protein_goal,
+            'carbs': pref.carbs_goal,
+            'fat': pref.fat_goal
+        }
+    })
 
 with app.app_context():
     db.create_all()
