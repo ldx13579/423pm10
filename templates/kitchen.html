@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}后厨系统 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="bi bi-stove text-primary"></i> 后厨备餐系统
+        </h2>
+        <div>
+            <a href="{{ url_for('display') }}" class="btn btn-outline-primary" target="_blank">
+                <i class="bi bi-display"></i> 查看大屏
+            </a>
+            <button class="btn btn-outline-secondary ms-2" onclick="location.reload()">
+                <i class="bi bi-arrow-clockwise"></i> 刷新
+            </button>
+        </div>
+    </div>
+
+    {% if orders_by_station %}
+        <div class="row">
+            {% for key, data in orders_by_station.items() %}
+                <div class="col-xl-6 col-xxl-4">
+                    <div class="kitchen-station">
+                        <h4 class="mb-3">
+                            <i class="bi bi-geo-alt"></i> 
+                            {{ data.station.name if data.station.name else (data.station.floor|string + '楼-' + data.station.window|string + '号窗口') }}
+                        </h4>
+                        
+                        {% if data.pending %}
+                            <div class="mb-4">
+                                <h5 class="mb-3">
+                                    <span class="badge bg-warning text-dark">
+                                        <i class="bi bi-clock"></i> 待备餐 ({{ data.pending|length }})
+                                    </span>
+                                </h5>
+                                {% for order in data.pending %}
+                                    <div class="order-card">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="h5 mb-0">
+                                                <i class="bi bi-receipt"></i> {{ order.order_number[-4:] }}
+                                            </span>
+                                            <span class="text-muted small">
+                                                {{ order.created_at.strftime('%H:%M') }}
+                                            </span>
+                                        </div>
+                                        <div class="mb-2">
+                                            {% set items = order.order_items.all() %}
+                                            {% for item in items %}
+                                                <div class="d-flex justify-content-between">
+                                                    <span>{{ item.dish.name }}</span>
+                                                    <span class="text-muted">x{{ item.quantity }}</span>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-primary fw-bold">¥{{ "%.2f"|format(order.total_amount) }}</span>
+                                            <form action="{{ url_for('kitchen_prepare', order_id=order.id) }}" method="POST">
+                                                <button type="submit" class="btn btn-info btn-sm">
+                                                    <i class="bi bi-play-fill"></i> 开始备餐
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        
+                        {% if data.preparing %}
+                            <div>
+                                <h5 class="mb-3">
+                                    <span class="badge bg-info">
+                                        <i class="bi bi-fire"></i> 备餐中 ({{ data.preparing|length }})
+                                    </span>
+                                </h5>
+                                {% for order in data.preparing %}
+                                    <div class="order-card border-info border-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="h5 mb-0 text-info">
+                                                <i class="bi bi-receipt"></i> {{ order.order_number[-4:] }}
+                                            </span>
+                                            <span class="text-muted small">
+                                                {{ order.created_at.strftime('%H:%M') }}
+                                            </span>
+                                        </div>
+                                        <div class="mb-2">
+                                            {% set items = order.order_items.all() %}
+                                            {% for item in items %}
+                                                <div class="d-flex justify-content-between">
+                                                    <span>{{ item.dish.name }}</span>
+                                                    <span class="text-muted">x{{ item.quantity }}</span>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-primary fw-bold">¥{{ "%.2f"|format(order.total_amount) }}</span>
+                                            <form action="{{ url_for('kitchen_ready', order_id=order.id) }}" method="POST">
+                                                <button type="submit" class="btn btn-success btn-sm">
+                                                    <i class="bi bi-check-circle"></i> 完成备餐
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        
+                        {% if not data.pending and not data.preparing %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-inbox display-4"></i>
+                                <p class="mt-2 mb-0">暂无订单</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <div class="card shadow-sm">
+                <div class="card-body py-5">
+                    <i class="bi bi-inbox display-1 text-muted"></i>
+                    <h3 class="text-muted mt-3">暂无后厨站点配置</h3>
+                    <p class="text-muted">请先在管理后台配置厨房站点（楼层和窗口）</p>
+                    
+                    <div class="mt-4 p-4 bg-light rounded text-start">
+                        <h6 class="text-muted mb-3">快速初始化示例：</h6>
+                        <p class="small text-muted mb-0">
+                            您可以通过添加菜品时设置楼层和窗口信息，系统会自动识别不同的取餐站点。
+                            例如：添加菜品时设置"1楼1号窗口"、"1楼2号窗口"、"2楼1号窗口"等。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+setTimeout(function() {
+    location.reload();
+}, 10000);
+</script>
+{% endblock %}

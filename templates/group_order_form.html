@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('group_orders') }}">团体订餐</a></li>
+            <li class="breadcrumb-item active">{{ title }}</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-plus-circle"></i> {{ title }}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="mb-3">
+                            {{ form.group_name.label(class="form-label fw-bold") }}
+                            {{ form.group_name(class="form-control", placeholder="例如：技术部午餐团、高三(1)班聚餐") }}
+                            {% for error in form.group_name.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                            <small class="text-muted">为您的团体订单起一个易于识别的名称</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.group_type.label(class="form-label fw-bold") }}
+                            {{ form.group_type(class="form-select") }}
+                            {% for error in form.group_type.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        
+                        <hr>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                {{ form.floor.label(class="form-label fw-bold") }}
+                                {{ form.floor(class="form-control", type="number", min="1") }}
+                                {% for error in form.floor.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-6">
+                                {{ form.window.label(class="form-label fw-bold") }}
+                                {{ form.window(class="form-control", type="number", min="1") }}
+                                {% for error in form.window.errors %}
+                                    <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.deadline_hours.label(class="form-label fw-bold") }}
+                            {{ form.deadline_hours(class="form-select") }}
+                            {% for error in form.deadline_hours.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                            <small class="text-muted">超过截止时间后，成员将无法再加入或修改订单</small>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <h6 class="alert-heading"><i class="bi bi-info-circle"></i> 团体订单说明</h6>
+                            <ul class="mb-0 small">
+                                <li>创建后系统将生成一个6位的团体码，分享给其他成员加入</li>
+                                <li>只有创建者可以提交最终订单并进行合并支付</li>
+                                <li>所有成员选择的菜品将合并到同一订单，生成一个取餐码</li>
+                                <li>创建者可以随时查看所有成员的订单内容</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('group_orders') }}" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> 取消
+                            </a>
+                            {{ form.submit(class="btn btn-primary") }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

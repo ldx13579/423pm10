@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}加入团体订单 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('group_orders') }}">团体订餐</a></li>
+            <li class="breadcrumb-item active">加入团体订单</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white text-center py-4">
+                    <i class="bi bi-key display-4"></i>
+                    <h4 class="mt-2 mb-0">加入团体订单</h4>
+                </div>
+                <div class="card-body p-5">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="mb-4">
+                            <label class="form-label h5">请输入团体订单码</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text">
+                                    <i class="bi bi-key-fill"></i>
+                                </span>
+                                {{ form.group_code(class="form-control text-center text-uppercase fw-bold", placeholder="例如: AB12CD", maxlength="6") }}
+                            </div>
+                            <small class="text-muted">请向团体创建者获取团体订单码</small>
+                            {% for error in form.group_code.errors %}
+                                <div class="text-danger mt-2">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="d-grid">
+                            {{ form.submit(class="btn btn-info btn-lg text-white") }}
+                        </div>
+                    </form>
+                    
+                    <hr>
+                    
+                    <div class="text-center text-muted">
+                        <p class="mb-0">
+                            还没有团体？
+                            <a href="{{ url_for('group_order_create') }}">创建一个新的团体订单</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-question-circle"></i> 常见问题</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <h6>什么是团体订单码？</h6>
+                        <p class="text-muted small mb-0">团体订单码是创建者生成的6位字符代码，用于邀请其他人加入团体订单。</p>
+                    </div>
+                    <div class="mb-3">
+                        <h6>如何获取团体订单码？</h6>
+                        <p class="text-muted small mb-0">请联系您所在团体的创建者获取团体订单码。</p>
+                    </div>
+                    <div class="mb-0">
+                        <h6>加入后可以做什么？</h6>
+                        <p class="text-muted small mb-0">加入后您可以选择自己想要的菜品，创建者会统一提交订单。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

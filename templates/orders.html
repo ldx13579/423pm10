@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}我的订单 - 食堂点餐系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4">
+        <i class="bi bi-receipt text-primary"></i> 我的订单
+    </h2>
+
+    {% if orders %}
+        <div class="row">
+            {% for order in orders %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">{{ order.order_number }}</span>
+                            <span class="badge {% if order.status == 'pending' %}bg-warning{% elif order.status == 'preparing' %}bg-info{% elif order.status == 'ready' %}bg-success{% elif order.status == 'completed' %}bg-secondary{% else %}bg-danger{% endif %}">
+                                {% if order.status == 'pending' %}待备餐
+                                {% elif order.status == 'preparing' %}备餐中
+                                {% elif order.status == 'ready' %}待取餐
+                                {% elif order.status == 'completed' %}已完成
+                                {% else %}已取消{% endif %}
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted small mb-2">
+                                <i class="bi bi-clock"></i> {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}
+                            </p>
+                            <p class="text-muted small mb-2">
+                                <i class="bi bi-geo-alt"></i> {{ order.floor }}楼-{{ order.window }}号窗口
+                            </p>
+                            
+                            {% if order.pickup_code and order.status in ['pending', 'preparing', 'ready'] %}
+                                <div class="bg-light p-3 rounded mb-3 text-center">
+                                    <p class="text-muted small mb-1">取餐码</p>
+                                    <span class="display-6 text-primary fw-bold">{{ order.pickup_code }}</span>
+                                </div>
+                            {% endif %}
+                            
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">订单金额</span>
+                                <span class="h5 text-primary mb-0">¥{{ "%.2f"|format(order.total_amount) }}</span>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <div class="d-grid gap-2">
+                                <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-eye"></i> 查看详情
+                                </a>
+                                {% if order.status == 'completed' %}
+                                    {% set has_reviewed = false %}
+                                    {% for item in order.order_items %}
+                                        {% set review = current_user.reviews|selectattr('order_id', 'equalto', order.id)|selectattr('dish_id', 'equalto', item.dish_id)|first %}
+                                        {% if review %}
+                                            {% set has_reviewed = true %}
+                                        {% endif %}
+                                    {% endfor %}
+                                    {% if not has_reviewed %}
+                                        <a href="{{ url_for('review_order', order_id=order.id) }}" class="btn btn-warning btn-sm">
+                                            <i class="bi bi-star"></i> 发表评价
+                                        </a>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox display-1 text-muted"></i>
+            <h3 class="text-muted mt-3">暂无订单</h3>
+            <p class="text-muted">快去下单体验吧！</p>
+            <a href="{{ url_for('menu') }}" class="btn btn-primary mt-3">
+                <i class="bi bi-menu-app"></i> 浏览菜单
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
